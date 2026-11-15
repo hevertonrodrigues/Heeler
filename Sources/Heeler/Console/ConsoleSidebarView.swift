@@ -77,7 +77,8 @@ extension ConsoleView {
                     .modifier(SidebarListChrome(
                         shown: .github, lists: shownSidebarLists,
                         isPresented: $isShowingGitHubListMenu, titleFrame: $gitHubListMenuTitleFrame,
-                        select: { selectedTab.wrappedValue = $0 }, footer: tabSidebarFooter))
+                        select: { selectedTab.wrappedValue = $0 },
+                        footer: tabSidebarFooter(showsDashboard: false)))
             } detail: {
                 NavigationStack {
                     if let shown {
@@ -192,7 +193,8 @@ extension ConsoleView {
                     .modifier(SidebarListChrome(
                         shown: .usage, lists: shownSidebarLists,
                         isPresented: $isShowingUsageListMenu, titleFrame: $usageListMenuTitleFrame,
-                        select: { selectedTab.wrappedValue = $0 }, footer: tabSidebarFooter))
+                        select: { selectedTab.wrappedValue = $0 },
+                        footer: tabSidebarFooter(showsDashboard: true)))
             } detail: {
                 NavigationStack {
                     AgentUsageDashboard(
@@ -216,11 +218,12 @@ extension ConsoleView {
         }
     }
 
-    var tabSidebarFooter: some View {
+    func tabSidebarFooter(showsDashboard: Bool) -> some View {
         HStack(spacing: 4) {
             Button(ConsoleTab.hosts.title, systemImage: "server.rack") { showHosts() }
                 .overlay(alignment: .topTrailing) { SidebarIconBadge(label: hostUpdatesBadge) }
             Button(ConsoleTab.settings.title, systemImage: "gearshape") { showSettings() }
+            if showsDashboard { dashboardButton }
             Spacer(minLength: 0)
         }
         .labelStyle(.iconOnly)
@@ -565,6 +568,11 @@ extension ConsoleView {
                 presentationMenu(for: tab).hoverEffect(.highlight)
             }
         }
+        if !usesSidebarNavigation, tab.isList, !hosts.consoleHosts.isEmpty {
+            ToolbarItem(placement: .primaryAction) {
+                dashboardButton.hoverEffect(.highlight)
+            }
+        }
         if usesSidebarNavigation {
             ToolbarItem(placement: .primaryAction) {
                 HStack(spacing: 0) {
@@ -637,6 +645,7 @@ extension ConsoleView {
             Button(ConsoleTab.hosts.title, systemImage: "server.rack") { showHosts() }
                 .overlay(alignment: .topTrailing) { SidebarIconBadge(label: hostUpdatesBadge) }
             Button(ConsoleTab.settings.title, systemImage: "gearshape") { showSettings() }
+            dashboardButton
             Spacer(minLength: 0)
             if offersFilters(for: tab), !foldsListFilters {
                 filterButton(for: tab).roundPointerHighlight()

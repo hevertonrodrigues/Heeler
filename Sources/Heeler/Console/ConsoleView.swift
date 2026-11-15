@@ -18,6 +18,9 @@ struct ConsoleView: View {
     let activity: AppActivityCoordinator
 
     @State var selectedTerminal: ConsoleTerminal? = nil
+    /// Every Agent and Terminal at once, watch-only (personal build).
+    @State private var isShowingDashboard = false
+    @State private var dashboardLayout = DashboardLayoutStore()
     @State var titleRename: AgentTitleRenameStore? = nil
     @SceneStorage("console.list-tab") var sceneListTab = ""
     @AppStorage("console.last-list-tab") var lastListTab: ConsoleTab = .agents
@@ -201,8 +204,22 @@ struct ConsoleView: View {
         }
     }
 
+    /// Opens the Dashboard once there is a Host to show.
+    @ViewBuilder
+    var dashboardButton: some View {
+        if !hosts.consoleHosts.isEmpty {
+            Button("Dashboard", systemImage: "rectangle.3.group") { isShowingDashboard = true }
+                .accessibilityIdentifier("console.dashboard")
+        }
+    }
+
     private var tabs: some View {
         applyingConsoleSheets(to: tabViewContent)
+            .fullScreenCover(isPresented: $isShowingDashboard) {
+                ConsoleDashboardView(
+                    console: console, hosts: hosts, terminal: terminal, layout: dashboardLayout,
+                    onDone: { isShowingDashboard = false })
+            }
             .onOpenURL { url in
                 guard let link = UsageWidgetLink.target(from: url) else { return }
                 openUsage(link)
