@@ -218,7 +218,14 @@ struct ConsoleView: View {
             .fullScreenCover(isPresented: $isShowingDashboard) {
                 ConsoleDashboardView(
                     console: console, hosts: hosts, terminal: terminal, layout: dashboardLayout,
-                    onDone: { isShowingDashboard = false })
+                    onDone: { isShowingDashboard = false },
+                    onTakeControl: { item in
+                        isShowingDashboard = false
+                        // The row's own screen, on the list that has it.
+                        let tab: ConsoleTab = item.isAgent ? .agents : .terminals
+                        if currentTab != tab { selectedTab.wrappedValue = tab }
+                        selectTerminal(item)
+                    })
             }
             .onOpenURL { url in
                 guard let link = UsageWidgetLink.target(from: url) else { return }
