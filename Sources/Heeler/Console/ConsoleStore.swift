@@ -256,6 +256,9 @@ final class ConsoleStore {
     /// The connection on which each record's gh last needed the macOS
     /// desktop session, by its transport generation.
     @ObservationIgnored private var gitHubDesktopRoutes: [Host.ID: UInt64] = [:]
+    /// Shared by Settings and every window's terminal viewers.
+    let powerSettings: PowerModeSettings
+    let viewOnlyPool = ViewOnlyPool()
     /// Reads made only because a widget's figures went stale, per Host.
     @ObservationIgnored private var widgetUsageRefreshes: [Host.ID: (id: UUID, task: Task<Void, Never>)] = [:]
     @ObservationIgnored private var catalog: [Host] = []
@@ -342,6 +345,7 @@ final class ConsoleStore {
                 path: "HostFileCache-\(UUID().uuidString)", directoryHint: .isDirectory)),
         usageWidgets: AgentUsageWidgetPublisher? = nil,
         usageSettings: AgentUsageSettings = AgentUsageSettings(),
+        powerSettings: PowerModeSettings = PowerModeSettings(),
         gitHubSettings: GitHubSettings = GitHubSettings(),
         gitHubCache: any GitHubListCache = VolatileGitHubListCache(),
         launchPresets: LaunchPresetStore = LaunchPresetStore(),
@@ -404,6 +408,7 @@ final class ConsoleStore {
         self.usageSettings = usageSettings
         gitHub = GitHubStore(settings: gitHubSettings, cache: gitHubCache)
         self.launchPresets = launchPresets
+        self.powerSettings = powerSettings
         self.chatAdapter = chatAdapter
         let terminalBudget = TerminalRetentionBudget()
         self.terminalBudget = terminalBudget
@@ -438,6 +443,7 @@ final class ConsoleStore {
             cachedChats.record(sidebarSnapshot: snapshot, on: host)
         }
         gitHub.access = self
+        viewOnlyPool.applyPowerMode(powerSettings.mode)
     }
 
     /// Pins or unpins the Agent and re-sorts the published list in the same
@@ -445,6 +451,11 @@ final class ConsoleStore {
     func togglePin(hostID: Host.ID, paneID: String) {
         pins.togglePin(hostID: hostID, paneID: paneID)
         rebuild()
+    }
+
+    func setPowerMode(_ mode: AppPowerMode) {
+        powerSettings.select(mode)
+        viewOnlyPool.applyPowerMode(mode)
     }
 
     /// Aligns Host projections with the catalog. Editing a Host replaces its
@@ -522,6 +533,7 @@ final class ConsoleStore {
             foregroundResumingHostIDs.remove(id)
             dismissedLaunchNotices.removeHost(id)
             followRecords.removeHost(id)
+            viewOnlyPool.removeHost(id)
             sidebarSnapshots.invalidate(id)
             pluginStatuses.invalidate(id)
             agyTitles.invalidateHost(id)
@@ -616,6 +628,7 @@ final class ConsoleStore {
                     group.addTask { await projection.resume() }
                 }
             }
+            viewOnlyPool.resume()
             agyTitles.bumpRefreshEpoch()
             reconcileAgyAnnotationTitles()
             reconcilePendingTitleRenames()
@@ -653,6 +666,7 @@ final class ConsoleStore {
             foregroundResumingHostIDs.removeAll()
             resumeAllForegroundChatLoadWaiters()
             coreHostMemory.flush()
+            viewOnlyPool.suspend()
             for refresh in widgetUsageRefreshes.values { refresh.task.cancel() }
             widgetUsageRefreshes.removeAll()
             cancelAllPendingTitleRenameWork()

@@ -557,6 +557,7 @@
                 rowLayouts: AgentRowLayoutStore(defaults: defaults),
                 dismissedLaunchNotices: ChatLaunchNoticeDismissalStore(defaults: defaults),
                 usageSettings: AgentUsageSettings(defaults: defaults),
+                powerSettings: PowerModeSettings(defaults: defaults),
                 gitHubSettings: GitHubSettings(defaults: defaults),
                 makeSession: { host, subscriptions in
                     EventsSession(
