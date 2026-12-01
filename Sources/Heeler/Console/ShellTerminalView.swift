@@ -7,9 +7,8 @@ import UIKit
 /// operation on this surface.
 ///
 /// The keyboard follows the user across the screen change: a terminal opened
-/// with the keyboard up comes up typing-ready, one opened with it down stays
-/// down, and leaving for an Agent carries the state back the same way. The
-/// intent travels through `TerminalKeyboardHandoff`, as Agent switches do.
+/// with the keyboard up or a hardware keyboard attached opens ready to type.
+/// Leaving for an Agent carries the state back through `TerminalKeyboardHandoff`.
 ///
 /// The keyboard chrome is app-owned, the Composer's arrangement: the input row
 /// sits above the keyboard as ordinary content, and Keys mode suppresses the
@@ -141,8 +140,8 @@ struct ShellTerminalView: View {
         // first paint, scrolls its own history: a wheel report would have
         // nowhere to go.
         screen.isRemoteScrollEnabled = store.takesInput && store.terminalStatus == .live
-        // The first surface of this screen takes the keyboard only if the
-        // screen it came from left it up. A later surface on the same screen
+        // The first surface honors the incoming handoff or a hardware
+        // keyboard. A later surface on the same screen
         // (a recovered pipeline) is a replacement, not an arrival: it keeps
         // whatever the user last asked this screen for, read from the surface
         // it replaces, which `TerminalKeyboardControl` still holds here.
@@ -156,7 +155,7 @@ struct ShellTerminalView: View {
             if let previous = keyboardControl.terminal {
                 claims = previous.wantsKeyboard
             } else {
-                claims = keyboardHandoff?.consumeShellTerminal() ?? false
+                claims = keyboardHandoff?.claimShellTerminalOpeningFocus() ?? false
             }
             guard claims else { return false }
             if let window = sceneWindow?.window {
@@ -501,9 +500,9 @@ struct ShellTerminalView: View {
             // On iPad the Keys dock stands without a responder, so a tap on
             // the terminal's input row asks for the system keyboard.
             .onChange(of: keyboardControl.isFirstResponder) { _, isUp in
-                guard isUp, keyboardMode == .controls,
-                      TerminalKeyboardMode.controlsReleaseFirstResponder
-                else { return }
+                guard isUp else { return }
+                keyboardHandoff?.keyboardCameUp()
+                guard keyboardMode == .controls, TerminalKeyboardMode.controlsReleaseFirstResponder else { return }
                 setKeyboardMode(.text)
             }
             .onAppear {
@@ -630,6 +629,7 @@ struct ShellTerminalView: View {
     private func toggleKeyboard() {
         if isKeyboardUpForHandoff {
             hideKeyboard()
+            keyboardHandoff?.keyboardWasPutAway()
         } else {
             keyboardControl.requestKeyboard()
         }

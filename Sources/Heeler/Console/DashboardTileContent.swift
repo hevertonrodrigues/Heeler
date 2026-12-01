@@ -334,20 +334,36 @@ extension DashboardTileMessage where Action == EmptyView {
     }
 }
 
-/// Which Agent or Terminal this device controls (personal build). Every
-/// other one opens locked and watch-only, so viewing never resizes the Pane
-/// on the machine; Take Control hands one over. Opening another locks the
-/// last one again.
+/// The preferred way to open a terminal and the pane currently under manual control.
+/// Shared across the Console's windows and remembered across launches.
 @MainActor
 @Observable
 final class ViewOnlyControl {
-    static let shared = ViewOnlyControl()
+    private static let defaultsKey = "terminal.auto-take-control"
 
-    private(set) var controlled: ConsoleTerminal.ID?
+    @ObservationIgnored private let defaults: UserDefaults
+    private(set) var autoTakeControl: Bool
+    private var controlled: ConsoleTerminal.ID?
 
-    func take(_ id: ConsoleTerminal.ID) { controlled = id }
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        autoTakeControl = defaults.bool(forKey: Self.defaultsKey)
+    }
 
-    func isControlling(_ id: ConsoleTerminal.ID) -> Bool { controlled == id }
+    func setAutoTakeControl(_ enabled: Bool) {
+        guard enabled != autoTakeControl else { return }
+        controlled = nil
+        autoTakeControl = enabled
+        defaults.set(enabled, forKey: Self.defaultsKey)
+    }
+
+    func take(_ id: ConsoleTerminal.ID) {
+        if !autoTakeControl { controlled = id }
+    }
+
+    func requiresTakeControl(for id: ConsoleTerminal.ID) -> Bool {
+        !autoTakeControl && controlled != id
+    }
 
     /// A locked view of `id` is on screen: whatever was controlled before
     /// is left behind.
@@ -359,8 +375,9 @@ final class ViewOnlyControl {
 
     /// Hosts whose Attach can watch without taking the Pane: herdr-core and
     /// tmux. A Herdr TUI attach would take it over anyway.
-    static func locks(_ hostID: Host.ID, in console: ConsoleStore) -> Bool {
-        console.coreProjection(on: hostID) != nil || console.tmuxProjection(on: hostID) != nil
+    func locks(_ id: ConsoleTerminal.ID, in console: ConsoleStore) -> Bool {
+        requiresTakeControl(for: id)
+            && (console.coreProjection(on: id.hostID) != nil || console.tmuxProjection(on: id.hostID) != nil)
     }
 }
 
@@ -370,12 +387,13 @@ struct ViewOnlyAgentDetail: View {
     let agent: ConsoleAgent
     let terminal: TerminalSettings
     let console: ConsoleStore
+    let onTakeControl: () -> Void
 
     var body: some View {
         if let pane = console.terminals.first(where: { $0.agentID == agent.id }) {
             ViewOnlyDetail(
                 item: pane, agent: console.agents.first { $0.id == agent.id } ?? agent,
-                terminal: terminal, console: console)
+                terminal: terminal, console: console, onTakeControl: onTakeControl)
         } else {
             ZStack {
                 Color.black
@@ -393,6 +411,7 @@ struct ViewOnlyDetail: View {
     let agent: ConsoleAgent?
     let terminal: TerminalSettings
     let console: ConsoleStore
+    let onTakeControl: () -> Void
     var onBack: (() -> Void)? = nil
     @Environment(\.detailCrossfade) private var detailCrossfade
 
@@ -401,9 +420,12 @@ struct ViewOnlyDetail: View {
         let item = console.terminals.first { $0.id == self.item.id } ?? self.item
         DashboardFullScreenView(
             item: item, agent: agent, terminal: terminal, console: console, isLive: true,
-            onClose: nil, onTakeControl: { ViewOnlyControl.shared.take(item.id) }, onBack: onBack)
+            onClose: nil, onTakeControl: {
+                onTakeControl()
+                console.viewOnlyControl.take(item.id)
+            }, onBack: onBack)
             .onAppear {
-                ViewOnlyControl.shared.didShowLocked(item.id)
+                console.viewOnlyControl.didShowLocked(item.id)
                 // The switch's dissolve waits for the arriving screen to say
                 // it is in; without this it sits out its whole fallback.
                 detailCrossfade?.contentDidAppear()

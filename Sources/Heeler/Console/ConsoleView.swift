@@ -22,6 +22,7 @@ struct ConsoleView: View {
     @State private var isShowingDashboard = false
     @State private var dashboardLayout = DashboardLayoutStore()
     @State private var dashboardViewing: DashboardViewing?
+    @State private var dashboardControlTarget: ConsoleTerminal?
     @State var titleRename: AgentTitleRenameStore? = nil
     @SceneStorage("console.list-tab") var sceneListTab = ""
     @AppStorage("console.last-list-tab") var lastListTab: ConsoleTab = .agents
@@ -214,19 +215,30 @@ struct ConsoleView: View {
         }
     }
 
+    private func dashboardDidDismiss() {
+        dashboardViewing = nil
+        guard let item = dashboardControlTarget else { return }
+        dashboardControlTarget = nil
+        console.viewOnlyControl.take(item.id)
+        let tab: ConsoleTab = item.isAgent ? .agents : .terminals
+        if currentTab != tab { selectedTab.wrappedValue = tab }
+        if let agentID = item.agentID {
+            keyboardHandoff.armForHardwareKeyboard(for: agentID)
+        } else {
+            keyboardHandoff.armShellTerminalForHardwareKeyboard()
+        }
+        selectTerminal(item)
+    }
+
     private var tabs: some View {
         applyingConsoleSheets(to: tabViewContent)
-            .fullScreenCover(isPresented: $isShowingDashboard, onDismiss: { dashboardViewing = nil }) {
+            .fullScreenCover(isPresented: $isShowingDashboard, onDismiss: dashboardDidDismiss) {
                 ConsoleDashboardView(
                     console: console, hosts: hosts, terminal: terminal, layout: dashboardLayout,
                     onDone: { isShowingDashboard = false },
                     onTakeControl: { item in
-                        ViewOnlyControl.shared.take(item.id)
+                        dashboardControlTarget = item
                         isShowingDashboard = false
-                        // The row's own screen, on the list that has it.
-                        let tab: ConsoleTab = item.isAgent ? .agents : .terminals
-                        if currentTab != tab { selectedTab.wrappedValue = tab }
-                        selectTerminal(item)
                     },
                     viewing: $dashboardViewing)
             }

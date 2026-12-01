@@ -258,6 +258,7 @@ final class ConsoleStore {
     @ObservationIgnored private var gitHubDesktopRoutes: [Host.ID: UInt64] = [:]
     /// Shared by Settings and every window's terminal viewers.
     let powerSettings: PowerModeSettings
+    let viewOnlyControl: ViewOnlyControl
     let viewOnlyPool = ViewOnlyPool()
     /// Reads made only because a widget's figures went stale, per Host.
     @ObservationIgnored private var widgetUsageRefreshes: [Host.ID: (id: UUID, task: Task<Void, Never>)] = [:]
@@ -346,6 +347,7 @@ final class ConsoleStore {
         usageWidgets: AgentUsageWidgetPublisher? = nil,
         usageSettings: AgentUsageSettings = AgentUsageSettings(),
         powerSettings: PowerModeSettings = PowerModeSettings(),
+        viewOnlyControl: ViewOnlyControl = ViewOnlyControl(),
         gitHubSettings: GitHubSettings = GitHubSettings(),
         gitHubCache: any GitHubListCache = VolatileGitHubListCache(),
         launchPresets: LaunchPresetStore = LaunchPresetStore(),
@@ -409,6 +411,7 @@ final class ConsoleStore {
         gitHub = GitHubStore(settings: gitHubSettings, cache: gitHubCache)
         self.launchPresets = launchPresets
         self.powerSettings = powerSettings
+        self.viewOnlyControl = viewOnlyControl
         self.chatAdapter = chatAdapter
         let terminalBudget = TerminalRetentionBudget()
         self.terminalBudget = terminalBudget

@@ -306,13 +306,12 @@ final class TerminalKeyboardHandoff {
         self.hardwareKeyboard = hardwareKeyboard
     }
 
-    /// Whether an Agent that opens with no handoff takes the keyboard
+    /// Whether a terminal that opens with no handoff takes the keyboard
     /// anyway. With a hardware keyboard attached, focus brings up iPadOS's
-    /// shortcut bar and no software keyboard, so nothing covers the screen
-    /// and the first key typed should reach the Agent (#646). A keyboard the
-    /// user put away stays away until it comes up again or a keyboard
-    /// connects. An Agent's screen rebuilt under a sheet leaves the keys
-    /// with the sheet: no handoff says the user meant them for the Agent.
+    /// shortcut bar and the first key typed reaches the terminal (#646).
+    /// A keyboard the user put away stays away until it comes up again or a
+    /// keyboard connects. A terminal rebuilt under a sheet leaves the keys
+    /// with the sheet.
     var opensFocused: Bool { !isKeptDown && hardwareKeyboard.isConnected() && !isCovered() }
 
     /// The user hid the keyboard with its button or a pull, not a screen
@@ -329,6 +328,12 @@ final class TerminalKeyboardHandoff {
     func arm(for id: ConsoleAgent.ID, mode: TerminalKeyboardMode = .text) {
         armedID = id
         armedMode = mode
+    }
+
+    /// Taking control explicitly asks to type if a hardware keyboard is attached.
+    func armForHardwareKeyboard(for id: ConsoleAgent.ID) {
+        guard hardwareKeyboard.isConnected() else { return }
+        arm(for: id)
     }
 
     /// Read before the destination builds its input view. Consuming focus
@@ -371,6 +376,11 @@ final class TerminalKeyboardHandoff {
         shellTerminalArmed = true
     }
 
+    func armShellTerminalForHardwareKeyboard() {
+        guard hardwareKeyboard.isConnected() else { return }
+        armShellTerminal()
+    }
+
     /// The Shell Terminal never came up (creation failed), so the intent
     /// must not raise the keyboard on an unrelated later open.
     func cancelShellTerminal() {
@@ -380,6 +390,11 @@ final class TerminalKeyboardHandoff {
     func consumeShellTerminal() -> Bool {
         defer { shellTerminalArmed = false }
         return shellTerminalArmed
+    }
+
+    /// A new shell honors a pending handoff and can also focus a hardware keyboard.
+    func claimShellTerminalOpeningFocus() -> Bool {
+        consumeShellTerminal() || opensFocused
     }
 }
 

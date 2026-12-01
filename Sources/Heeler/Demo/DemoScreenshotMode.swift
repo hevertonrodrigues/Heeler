@@ -558,6 +558,7 @@
                 dismissedLaunchNotices: ChatLaunchNoticeDismissalStore(defaults: defaults),
                 usageSettings: AgentUsageSettings(defaults: defaults),
                 powerSettings: PowerModeSettings(defaults: defaults),
+                viewOnlyControl: ViewOnlyControl(defaults: defaults),
                 gitHubSettings: GitHubSettings(defaults: defaults),
                 makeSession: { host, subscriptions in
                     EventsSession(

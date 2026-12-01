@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		AD4B2308124E4970B21901E1 /* PowerModeSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4B2308124E4970B21901E2 /* PowerModeSettings.swift */; };
 		AD4B2308124E4970B21901E3 /* PowerModeSettingsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4B2308124E4970B21901E4 /* PowerModeSettingsTests.swift */; };
+		41AB3E2DAD1B4D2088DFC689 /* ViewOnlyControlTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 783AE68381914F2E97D396DC /* ViewOnlyControlTests.swift */; };
 		AD4B2308124E4970B21901E5 /* DashboardPowerModeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD4B2308124E4970B21901E6 /* DashboardPowerModeTests.swift */; };
 		EE05DAE9480FE3802A2BEA46 /* EphemeralTmuxServerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A334296EBCE8F701D2C949E7 /* EphemeralTmuxServerTests.swift */; };
 		A835C334EF106D396ECD74E6 /* EphemeralTmuxServerSweeper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7206FBE1BE471C500E326C6A /* EphemeralTmuxServerSweeper.swift */; };
@@ -1497,6 +1498,7 @@
 /* Begin PBXFileReference section */
 		AD4B2308124E4970B21901E2 /* PowerModeSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerModeSettings.swift; sourceTree = "<group>"; };
 		AD4B2308124E4970B21901E4 /* PowerModeSettingsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PowerModeSettingsTests.swift; sourceTree = "<group>"; };
+		783AE68381914F2E97D396DC /* ViewOnlyControlTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ViewOnlyControlTests.swift; sourceTree = "<group>"; };
 		AD4B2308124E4970B21901E6 /* DashboardPowerModeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DashboardPowerModeTests.swift; sourceTree = "<group>"; };
 		A334296EBCE8F701D2C949E7 /* EphemeralTmuxServerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EphemeralTmuxServerTests.swift; sourceTree = "<group>"; };
 		7206FBE1BE471C500E326C6A /* EphemeralTmuxServerSweeper.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EphemeralTmuxServerSweeper.swift; sourceTree = "<group>"; };
@@ -2995,6 +2997,7 @@
 			isa = PBXGroup;
 			children = (
 				AD4B2308124E4970B21901E4 /* PowerModeSettingsTests.swift */,
+				783AE68381914F2E97D396DC /* ViewOnlyControlTests.swift */,
 				AD4B2308124E4970B21901E6 /* DashboardPowerModeTests.swift */,
 				A334296EBCE8F701D2C949E7 /* EphemeralTmuxServerTests.swift */,
 				D25D06E42DAB35E319B75A27 /* DashboardLayoutStoreTests.swift */,
@@ -6035,6 +6038,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				AD4B2308124E4970B21901E3 /* PowerModeSettingsTests.swift in Sources */,
+				41AB3E2DAD1B4D2088DFC689 /* ViewOnlyControlTests.swift in Sources */,
 				AD4B2308124E4970B21901E5 /* DashboardPowerModeTests.swift in Sources */,
 				EE05DAE9480FE3802A2BEA46 /* EphemeralTmuxServerTests.swift in Sources */,
 				50EC8DEA4EDDDACA860C8D27 /* DashboardLayoutStoreTests.swift in Sources */,

@@ -488,8 +488,7 @@ struct AgentDetailView: View {
     /// control, on a Host whose Attach can just watch. Reads nothing that
     /// changes with other Agents, so this body is not rebuilt by them.
     private var isLocked: Bool {
-        ViewOnlyControl.locks(agent.hostID, in: console)
-            && !ViewOnlyControl.shared.isControlling(.init(hostID: agent.hostID, paneID: agent.id.paneID))
+        console.viewOnlyControl.locks(.init(hostID: agent.hostID, paneID: agent.id.paneID), in: console)
     }
 
     var body: some View {
@@ -546,7 +545,9 @@ struct AgentDetailView: View {
                 }
             } else if isLocked {
                 // Personal build: locked and watch-only until Take Control.
-                ViewOnlyAgentDetail(agent: agent, terminal: terminal, console: console)
+                ViewOnlyAgentDetail(agent: agent, terminal: terminal, console: console) {
+                    keyboardHandoff.armForHardwareKeyboard(for: agent.id)
+                }
             } else {
                 AgentTerminalView(
                     agent: agent,

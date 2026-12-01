@@ -236,6 +236,18 @@ struct SettingsView: View {
             }
 
             Section {
+                Toggle("Auto Take Control", isOn: Binding(
+                    get: { console.viewOnlyControl.autoTakeControl },
+                    set: { console.viewOnlyControl.setAutoTakeControl($0) }
+                ))
+                .accessibilityIdentifier("settings.autoTakeControl")
+            } header: {
+                Text("Terminal Control")
+            } footer: {
+                Text("Start typing as soon as you open an agent or terminal. By default, supported sessions open view-only until you tap Take Control.")
+            }
+
+            Section {
                 Picker("Mode", selection: Binding(
                     get: { console.powerSettings.mode },
                     set: { console.setPowerMode($0) }
