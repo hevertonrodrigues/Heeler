@@ -21,6 +21,7 @@ struct ConsoleView: View {
     /// Every Agent and Terminal at once, watch-only (personal build).
     @State private var isShowingDashboard = false
     @State private var dashboardLayout = DashboardLayoutStore()
+    @State private var dashboardViewing: DashboardViewing?
     @State var titleRename: AgentTitleRenameStore? = nil
     @SceneStorage("console.list-tab") var sceneListTab = ""
     @AppStorage("console.last-list-tab") var lastListTab: ConsoleTab = .agents
@@ -215,7 +216,7 @@ struct ConsoleView: View {
 
     private var tabs: some View {
         applyingConsoleSheets(to: tabViewContent)
-            .fullScreenCover(isPresented: $isShowingDashboard) {
+            .fullScreenCover(isPresented: $isShowingDashboard, onDismiss: { dashboardViewing = nil }) {
                 ConsoleDashboardView(
                     console: console, hosts: hosts, terminal: terminal, layout: dashboardLayout,
                     onDone: { isShowingDashboard = false },
@@ -226,7 +227,8 @@ struct ConsoleView: View {
                         let tab: ConsoleTab = item.isAgent ? .agents : .terminals
                         if currentTab != tab { selectedTab.wrappedValue = tab }
                         selectTerminal(item)
-                    })
+                    },
+                    viewing: $dashboardViewing)
             }
             .onOpenURL { url in
                 guard let link = UsageWidgetLink.target(from: url) else { return }

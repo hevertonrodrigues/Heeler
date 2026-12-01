@@ -322,6 +322,8 @@ final class AttachTerminalStore {
 
     private let target: TerminalAttachTarget
     private let takeover: Bool
+    /// A watch-only store stays read-only across retries and reconnects.
+    private let observesOnly: Bool
     /// How the next attach joins a herdr-core Terminal.
     private var nextViewer: TerminalViewerRole
     /// Once output has reached this pipeline its surface holds the scrollback,
@@ -411,6 +413,7 @@ final class AttachTerminalStore {
     ) {
         self.target = target
         self.takeover = takeover
+        observesOnly = viewer == .observe
         nextViewer = viewer
         self.isViewed = isViewed
         self.sizeShowing = sizeShowing
@@ -467,7 +470,7 @@ final class AttachTerminalStore {
                 start()
             }
             // .ended waits for retry(); .stopped is terminal.
-        } else {
+        } else if !observesOnly {
             session?.resize(cols: cols, rows: rows)
         }
     }
@@ -475,6 +478,7 @@ final class AttachTerminalStore {
     /// Keystrokes from the terminal view, forwarded raw. Dropped while no
     /// session is live — there is nothing to type into yet.
     func send(_ keystrokes: Data) {
+        guard !observesOnly else { return }
         input.send(keystrokes)
     }
 
@@ -492,6 +496,7 @@ final class AttachTerminalStore {
             if isViewed { session.setPresence(.viewed(feed.displayFacts)) }
             return
         }
+        guard !observesOnly else { return }
         // A window-change only reaches the remote when the size actually
         // changes, so the nudge is a shrink followed by a restore. Both ride
         // the reliable input queue, in order, on the live channel; the
@@ -551,9 +556,8 @@ final class AttachTerminalStore {
 
     // MARK: Shown means fitted
 
-    /// Someone sees the terminal: the surface is on screen, in a scene in
-    /// the foreground. Nothing else ever takes the size on its own.
-    private var isShowing: Bool { isViewed && !sizeShowing.isSceneInBackground }
+    /// An interactive surface on screen in a foreground scene may fit the terminal.
+    private var isShowing: Bool { !observesOnly && isViewed && !sizeShowing.isSceneInBackground }
 
     private func beginShowing() {
         showingNumber &+= 1
@@ -863,13 +867,13 @@ final class AttachTerminalStore {
 
     private func attach(cols: Int, rows: Int) async throws {
         let wasViewed = isViewed
-        let viewer = isViewed ? nextViewer : .resumed
+        let viewer: TerminalViewerRole = if observesOnly { .observe } else { isViewed ? nextViewer : .resumed }
         // A viewer back from a dropped line takes the size only once someone
         // acts on it. One attached hidden that came into view while it was
         // opening is someone acting on it.
         let reportsOnceOpen = !isViewed || viewer == .interactive
         let request = TerminalAttachRequest(
-            target: target, takeover: takeover, viewer: viewer, isViewed: isViewed,
+            target: target, takeover: takeover && !observesOnly, viewer: viewer, isViewed: isViewed,
             displayFacts: isViewed ? feed.displayFacts : nil,
             // A watch-only viewer cannot scroll: history would only cost the paint.
             surfaceHasHistory: hasTakenOutput || viewer == .observe, cols: cols, rows: rows)
@@ -948,7 +952,7 @@ final class AttachTerminalStore {
                 }
             }
         }
-        if let ownership = session.sizeOwnership {
+        if !observesOnly, let ownership = session.sizeOwnership {
             if opensFitted {
                 followOpeningFit(of: session, ownership)
             } else {
@@ -959,6 +963,7 @@ final class AttachTerminalStore {
         // A new attach sets its own modes; the old attach's are not its.
         feed.modes.reset()
         func beginInput() -> TerminalInputController.SessionGeneration? {
+            guard !observesOnly else { return nil }
             let generation = input.beginSession(
                 writer: { data in session.send(data) },
                 scroller: { sequence, rows in
@@ -979,7 +984,7 @@ final class AttachTerminalStore {
         var inputGeneration =
             status == .reconnecting || status == .restarting || session.inputBeginsWithOutput
             ? nil : beginInput()
-        if let latestCols = cols, let latestRows = rows,
+        if !observesOnly, let latestCols = cols, let latestRows = rows,
             latestCols != initialCols || latestRows != initialRows
         {
             // The view resized while the channel was coming up; catch the

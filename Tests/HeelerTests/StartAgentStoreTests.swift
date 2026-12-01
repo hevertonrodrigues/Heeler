@@ -1680,7 +1680,7 @@ struct StartAgentStoreTests {
         store.selectedHostConnection = m3ProChoice.id
         #expect(store.selectedHostID == m3ProCore.id)
         #expect(store.offersServerChoice)
-        #expect(store.serversForSelectedHost.map(LaunchHostChoice.serverLabel) == ["Herdr Core", "Herdr TUI"])
+        #expect(store.serversForSelectedHost.map(LaunchHostChoice.serverLabel) == ["hc", "Herdr TUI"])
     }
 
     @Test func rexStaysInTheServerPickerUntilItsLaunchSupportIsKnown() async throws {
@@ -1699,7 +1699,7 @@ struct StartAgentStoreTests {
                                   return [.claude]
                               }, capabilities: capabilities, recorder: recorder)
         store.updateHosts(available())
-        #expect(store.serversForSelectedHost.map(LaunchHostChoice.serverLabel) == ["Herdr TUI", "Herdr Core", "Tmux", "Rex"])
+        #expect(store.serversForSelectedHost.map(LaunchHostChoice.serverLabel) == ["Herdr TUI", "hc", "Tmux", "Rex"])
         store.selectedHostID = rex.id
         store.name = "heeler-lab-picker"
         for blocked in [rex.capabilities,

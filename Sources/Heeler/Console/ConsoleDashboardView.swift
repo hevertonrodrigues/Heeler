@@ -64,7 +64,7 @@ struct ConsoleDashboardView: View {
     @State private var interaction: Interaction?
     @State private var attempts: [ConsoleTerminal.ID: Int] = [:]
     /// The cell open in the full-screen viewer.
-    @State private var viewing: DashboardViewing?
+    @Binding var viewing: DashboardViewing?
     @State private var visibleCellIDs: Set<ConsoleTerminal.ID> = []
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

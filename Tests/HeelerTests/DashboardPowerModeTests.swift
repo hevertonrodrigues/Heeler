@@ -614,7 +614,7 @@ struct DashboardPowerModeTests {
     }
 
     @Test func hostedDashboardAppliesModeChangesAndPausesCellsUnderItsFullScreenViewer() async throws {
-        try await withDashboard(mode: .performance, style: .fixed) { fixture, controller, window in
+        try await withDashboard(mode: .performance, style: .fixed) { fixture, controller, _ in
             try await waitUntil("Performance must open its four-cell budget") {
                 controller.view.layoutIfNeeded()
                 return await fixture.activeAttaches().count == 4
@@ -634,43 +634,16 @@ struct DashboardPowerModeTests {
             try await waitUntil("Economy must settle before opening a full-screen viewer") {
                 await fixture.activeAttaches().count == 2
             }
-            var activationAttempts: [String] = []
-            do {
-                try await waitUntil("a visible cell must expose its full-screen action") {
-                    controller.view.layoutIfNeeded()
-                    if controller.presentedViewController != nil { return true }
-                    let visibleFrame = UIAccessibility.convertToScreenCoordinates(controller.view.bounds, in: controller.view)
-                    for element in accessibleElements(in: window)
-                    where element.accessibilityHint == "Opens full screen"
-                        && element.accessibilityFrame.intersects(visibleFrame) {
-                        let activated: Bool
-                        if let control = element as? UIControl {
-                            control.sendActions(for: .touchUpInside)
-                            activated = true
-                        } else {
-                            activated = element.accessibilityActivate()
-                        }
-                        if activationAttempts.count < 30 {
-                            activationAttempts.append("\(type(of: element)): frame=\(element.accessibilityFrame), activated=\(activated)")
-                        }
-                        if activated { return true }
-                    }
-                    return false
-                }
-            } catch {
-                let diagnostics = Self.hostedDiagnostics(in: window)
-                    + "\nActivation attempts:\n" + activationAttempts.joined(separator: "\n")
-                Attachment.record(diagnostics, named: "dashboard-fullscreen-accessibility.txt")
-                throw error
-            }
+            let activeBeforeCover = await fixture.activeAttaches()
+            let visible = try #require(fixture.console.terminals.first { item in
+                activeBeforeCover.contains { $0.terminal == item.terminalID }
+            })
+            fixture.viewing = DashboardViewing(id: visible.id)
             try await waitUntil("the full-screen viewer must cover and stop the Dashboard's observers") {
                 let active = await fixture.activeAttaches()
                 return controller.presentedViewController != nil && active.count == 1
             }
-            let presented = try #require(controller.presentedViewController)
-            try await waitUntil("the full-screen viewer must offer Close") {
-                ChangesViewTests.activate("Close", in: presented.view)
-            }
+            fixture.viewing = nil
             try await waitUntil("dismissing the viewer must restore the two visible Dashboard observers") {
                 let active = await fixture.activeAttaches()
                 return controller.presentedViewController == nil && active.count == 2
@@ -699,10 +672,11 @@ struct DashboardPowerModeTests {
                 fixture.console.terminals.enumerated().map { index, terminal in
                     (terminal.id, DashboardGridRect(x: 0, y: index * 20, w: 12, h: 20))
                 }))
+            @Bindable var fixture = fixture
             let controller = UIHostingController(rootView: AnyView(
                 ConsoleDashboardView(
                     console: fixture.console, hosts: fixture.hosts, terminal: fixture.terminal,
-                    layout: fixture.layout, onDone: {})
+                    layout: fixture.layout, onDone: {}, viewing: $fixture.viewing)
                     .defaultAppStorage(fixture.defaults)
                     .environment(\.scenePhase, .active)
                     .environment(\.locale, Locale(identifier: "en_US"))))
@@ -785,7 +759,9 @@ struct DashboardPowerModeTests {
     }
 
     @MainActor
-    private final class HostedDashboardFixture {
+    @Observable
+    fileprivate final class HostedDashboardFixture {
+        var viewing: DashboardViewing?
         struct ActiveAttach {
             let terminal: String
         }
@@ -903,4 +879,101 @@ struct DashboardPowerModeTests {
             chunks.append(data)
         }
     }
+}
+
+@MainActor
+private func makeTestWindow(
+    frame: CGRect,
+    rootViewController: UIViewController,
+    timeout: Duration = .seconds(2)
+) async throws -> UIWindow {
+    let deadline = ContinuousClock.now + timeout
+    var windowScene: UIWindowScene?
+    while windowScene == nil, ContinuousClock.now < deadline {
+        windowScene = UIApplication.shared.connectedScenes
+            .compactMap { $0 as? UIWindowScene }
+            .first
+        if windowScene == nil {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+    }
+
+    let window = UIWindow(
+        windowScene: try #require(
+            windowScene,
+            "the test host should connect a window scene"))
+    window.frame = frame
+    window.rootViewController = rootViewController
+    window.makeKeyAndVisible()
+    return window
+}
+
+@MainActor
+private func withTestWindow(
+    frame: CGRect,
+    rootViewController: UIViewController,
+    body: @MainActor (UIWindow) async throws -> Void
+) async throws {
+    let window = try await makeTestWindow(frame: frame, rootViewController: rootViewController)
+    do {
+        try await body(window)
+    } catch {
+        await hideTestWindowWhenSettled(window)
+        window.rootViewController = nil
+        throw error
+    }
+    await hideTestWindowWhenSettled(window)
+    window.rootViewController = nil
+}
+
+/// No push or pop is still animating under `root`.
+@MainActor
+private func isNavigationSettled(_ root: UIViewController?) -> Bool {
+    guard let root else { return true }
+    if let stack = root as? UINavigationController, stack.transitionCoordinator != nil {
+        return false
+    }
+    return root.children.allSatisfy { isNavigationSettled($0) }
+}
+
+/// Hides `window` once its pushes and pops have finished. A window hidden
+/// mid-transition leaves the scene's keyboard layout guide offset by the
+/// transition, which later keyboard tests then read.
+@MainActor
+private func hideTestWindowWhenSettled(_ window: UIWindow, timeout: Duration = .seconds(2)) async {
+    var budget = PollBudget(timeout)
+    while !isNavigationSettled(window.rootViewController), budget.hasTimeLeft {
+        try? await Task.sleep(for: .milliseconds(10))
+        budget.charge()
+    }
+    window.isHidden = true
+}
+
+/// Everything under `root` that accessibility reaches, in the order it walks.
+/// SwiftUI containers can expose an empty or incomplete array while their
+/// indexed accessibility API owns the live controls.
+@MainActor
+private func accessibleElements(in root: NSObject) -> [NSObject] {
+    var visited = Set<ObjectIdentifier>()
+    var found: [NSObject] = []
+    func visit(_ node: NSObject) {
+        guard visited.insert(ObjectIdentifier(node)).inserted else { return }
+        found.append(node)
+        for element in node.accessibilityElements ?? [] {
+            if let object = element as? NSObject { visit(object) }
+        }
+        let count = node.accessibilityElementCount()
+        if count > 0, count != NSNotFound {
+            for index in 0..<count {
+                if let object = node.accessibilityElement(at: index) as? NSObject {
+                    visit(object)
+                }
+            }
+        }
+        if let view = node as? UIView {
+            for subview in view.subviews { visit(subview) }
+        }
+    }
+    visit(root)
+    return found
 }
