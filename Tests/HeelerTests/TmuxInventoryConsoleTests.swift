@@ -402,7 +402,7 @@ struct TmuxInventoryConsoleTests {
 
         await tmux.stopServer()
         try await waitUntil("the stopped server") {
-            if case .reconnecting(_, _, .tmuxServerNotRunning) = store.hostStatuses[host.id] { true } else { false }
+            store.hostStatuses[host.id]?.isStoppedTmuxServer == true
         }
         #expect(store.agents.isEmpty)
         #expect(store.terminals.isEmpty)
@@ -410,6 +410,7 @@ struct TmuxInventoryConsoleTests {
 
         let next = TmuxServerInstance(pid: 9001, startTime: 1_800_000_000)
         await tmux.startServer(instance: next, panes: [.make(command: "zsh", arguments: ["-zsh"])])
+        await store.retryHost(host.id)
         try await waitUntil("the new server's panes") { panes(store) == ["%0"] }
         #expect(store.agents.isEmpty)
         #expect(store.tmuxServer(on: host.id)?.instance == next)
@@ -426,7 +427,7 @@ struct TmuxInventoryConsoleTests {
 
         await tmux.stopServer()
         try await waitUntil("the stopped server") {
-            if case .reconnecting(_, _, .tmuxServerNotRunning) = store.hostStatuses[host.id] { true } else { false }
+            store.hostStatuses[host.id]?.findsTmuxServerNotRunning == true
         }
         #expect(store.terminals.isEmpty)
         store.setHosts([])

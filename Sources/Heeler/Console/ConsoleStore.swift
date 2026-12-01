@@ -756,7 +756,7 @@ final class ConsoleStore {
                 switch projection.status {
                 case .connected, .reconnecting, .connecting:
                     return true
-                case .suspended:
+                case .suspended, .failed(.tmuxServerNotRunning):
                     return resumedFromOffline.contains(projection.host.id)
                 case .failed, .ended, nil:
                     return false
@@ -764,7 +764,9 @@ final class ConsoleStore {
             }
             await withTaskGroup(of: Void.self) { group in
                 for projection in active {
-                    if projection.status == .suspended, resumedFromOffline.contains(projection.host.id) {
+                    if resumedFromOffline.contains(projection.host.id),
+                        projection.status == .suspended || projection.status?.isStoppedTmuxServer == true
+                    {
                         group.addTask { await projection.retry() }
                     } else {
                         group.addTask { await projection.handleNetworkPathChange() }

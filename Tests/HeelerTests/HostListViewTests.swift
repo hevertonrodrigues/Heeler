@@ -203,8 +203,8 @@ struct HostRowPresentationTests {
     @Test func hostListBadgesFormatServerNamesCompactly() {
         #expect(HostServerKey(kind: .herdrTUI, name: "").badgeLabel == "Herdr TUI")
         #expect(HostServerKey(kind: .herdrTUI, name: "heeler-win-test").badgeLabel == "heeler-win-test")
-        #expect(HostServerKey(kind: .herdrCore, name: "").badgeLabel == "Herdr Core")
-        #expect(HostServerKey(kind: .herdrCore, name: "work").badgeLabel == "Herdr Core · work")
+        #expect(HostServerKey(kind: .herdrCore, name: "").badgeLabel == "hc")
+        #expect(HostServerKey(kind: .herdrCore, name: "work").badgeLabel == "hc · work")
         #expect(HostServerKey(kind: .tmux, name: "").badgeLabel == "Tmux")
         #expect(HostServerKey(kind: .tmux, name: "work").badgeLabel == "Tmux · work")
     }

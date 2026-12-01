@@ -96,7 +96,7 @@ struct ConsoleDashboardView: View {
             if let item = console.terminals.first(where: { $0.id == viewing.id }) {
                 DashboardFullScreenView(
                     item: item, agent: agent(for: item), terminal: terminal, console: console,
-                    isLive: hosts.consoleHosts.first { $0.id == item.hostID }?.serverKind != .herdrTUI,
+                    isLive: liveWatchHostIDs.contains(item.hostID),
                     onClose: { self.viewing = nil },
                     onTakeControl: {
                         self.viewing = nil
@@ -110,6 +110,10 @@ struct ConsoleDashboardView: View {
 
     private func agent(for item: ConsoleTerminal) -> ConsoleAgent? {
         item.agentID.flatMap { id in console.agents.first { $0.id == id } }
+    }
+
+    private var liveWatchHostIDs: Set<Host.ID> {
+        Set(hosts.consoleHosts.filter { $0.serverKind == .herdrCore || $0.serverKind == .tmux }.map(\.id))
     }
 
     // MARK: Grid
@@ -286,10 +290,10 @@ struct ConsoleDashboardView: View {
         case snapshot(note: String)
     }
 
-    /// Live up to each Host's share of the budget, top to bottom; a Herdr TUI
-    /// Host never, since its attach takes the Pane over.
+    /// Live up to each Host's share of the budget, top to bottom. Hosts whose
+    /// terminal attachment can take control use snapshots.
     private func cellModes(order: [ConsoleTerminal.ID]) -> [ConsoleTerminal.ID: CellMode] {
-        let previewOnlyHosts = Set(hosts.consoleHosts.filter { $0.serverKind == .herdrTUI }.map(\.id))
+        let previewOnlyHosts = Set(order.map(\.hostID)).subtracting(liveWatchHostIDs)
         let liveIDs = Self.liveCellIDs(
             order: order, visible: visibleCellIDs, previewOnlyHosts: previewOnlyHosts,
             mode: console.powerSettings.mode)

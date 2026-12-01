@@ -311,14 +311,14 @@ struct ConsoleHostConditionsPerHostTests {
         #expect(detail.failure == .timedOut)
         #expect(!detail.canStop)
 
-        // Stop Connecting reaches every Server, so it is offered while one
-        // still tries, though a stopped one explains the Host.
+        // A stopped tmux server stays quiet while another server reconnects.
+        // Stop Connecting applies to the server that is still trying.
         let trying: [Host.ID: EventsSessionStatus] = [
             tmux.id: .failed(.tmuxServerNotRunning(socketName: "default")), rex.id: reconnecting,
         ]
         let stoppable = try #require(
             HostConnectionDetailPresentation(group: m3, statuses: trying, standingFailures: [:]))
-        #expect(stoppable.failure == .tmuxServerNotRunning(socketName: "default"))
+        #expect(stoppable.failure == .timedOut)
         #expect(stoppable.canStop)
 
         // One connected Server proves the Host connected.

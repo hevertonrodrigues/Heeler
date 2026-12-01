@@ -15,7 +15,7 @@ struct ConsoleOfflineHostsEmptyView: View {
 
     private var canRetry: Bool {
         onRetry != nil && issues.contains {
-            $0.condition == .cannotConnect || $0.condition == .reconnecting
+            $0.condition == .cannotConnect || $0.condition == .reconnecting || $0.condition == .notRunning
         }
     }
 
@@ -23,7 +23,7 @@ struct ConsoleOfflineHostsEmptyView: View {
         !hasFailure && issues.contains {
             switch $0.condition {
             case .connecting, .reconnecting, .loadingAgents, .loadingTerminals: true
-            case .paused, .cannotConnect, .syncIssue: false
+            case .paused, .notRunning, .cannotConnect, .syncIssue: false
             }
         }
     }
@@ -32,6 +32,7 @@ struct ConsoleOfflineHostsEmptyView: View {
         if issues.count == 1, let issue = issues.first {
             switch issue.condition {
             case .paused: return String(localized: "Connection Paused")
+            case .notRunning: return issue.condition.title
             case .connecting: return String(localized: "Connecting to \(issue.hostName)…")
             case .reconnecting: return String(localized: "Reconnecting to \(issue.hostName)…")
             case .cannotConnect: return String(localized: "Can't Connect to \(issue.hostName)")

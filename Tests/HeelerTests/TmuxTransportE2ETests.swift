@@ -234,6 +234,7 @@ struct TmuxTransportE2ETests {
                 #expect(try await fixture.tmuxProcesses().isEmpty)
 
                 try await fixture.startServer()
+                await session.askNow()
                 let instance = try await fixture.serverInstance()
                 let server = TmuxServerStatus(
                     instance: instance, version: fixture.configuration.tmuxVersion, paths: paths)
@@ -519,7 +520,7 @@ struct TmuxTransportE2ETests {
             // The server stops: nothing says what became of its Panes.
             try await fixture.stopServer()
             try await fixture.eventually {
-                if case .reconnecting(_, _, .tmuxServerNotRunning) = await store.hostStatuses[host.id] { true } else { false }
+                await store.hostStatuses[host.id]?.findsTmuxServerNotRunning == true
             }
             #expect(store.terminals.isEmpty)
             #expect(PinnedAgentsStore(defaults: defaults).pinnedPaneIDs(for: host.id) == ["%1"])
@@ -529,6 +530,7 @@ struct TmuxTransportE2ETests {
             let second = try await fixture.serverInstance()
             #expect(second != first)
             try await fixture.require(fixture.tmuxLine(agentWindow))
+            await store.retryHost(host.id)
             try await fixture.eventually { await store.agents.map(\.agent.paneID) == ["%1"] }
             #expect(store.terminals.map(\.paneID) == ["%0", "%1"])
             #expect(store.tmuxServer(on: host.id)?.instance == second)
@@ -922,7 +924,7 @@ struct TmuxTransportE2ETests {
     private func launchOnLinux(_ fixture: TmuxSSHFixture, directory: String) async throws {
         try await withConsole(fixture) { store, host in
             try await fixture.eventually {
-                if case .reconnecting(_, _, .tmuxServerNotRunning) = await store.hostStatuses[host.id] { true } else { false }
+                await store.hostStatuses[host.id]?.findsTmuxServerNotRunning == true
             }
             _ = try await store.createShellWorkspace(
                 NewWorkspaceSpec(directory: directory, label: "started"), tabLabel: nil, on: host.id)
@@ -943,7 +945,7 @@ struct TmuxTransportE2ETests {
     private func refuseOnMac(_ fixture: TmuxSSHFixture, directory: String) async throws {
         try await withConsole(fixture) { store, host in
             try await fixture.eventually {
-                if case .reconnecting(_, _, .tmuxServerNotRunning) = await store.hostStatuses[host.id] { true } else { false }
+                await store.hostStatuses[host.id]?.findsTmuxServerNotRunning == true
             }
             await #expect(throws: TransportError.tmuxStartOnMac) {
                 try await store.createShellWorkspace(

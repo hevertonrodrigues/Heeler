@@ -382,7 +382,7 @@ actor TmuxHostSession {
     }
 
     private func stopConnecting() async {
-        guard liveServer == nil else { return }
+        guard liveServer == nil, lastStatus?.isStoppedTmuxServer != true else { return }
         // Personal build: stopping a server that was found not running leaves
         // it stopped, as the run itself would after a few looks, not paused.
         if phase == .active, case .reconnecting(_, _, .tmuxServerNotRunning(let socket))? = lastStatus {

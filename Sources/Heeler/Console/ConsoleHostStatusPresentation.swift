@@ -424,7 +424,7 @@ struct ConsoleHostIssueCornerPresentation: Equatable, Sendable {
         let activeProgress = issues.contains {
             switch $0.condition {
             case .reconnecting, .connecting, .loadingAgents, .loadingTerminals: true
-            case .paused, .cannotConnect, .syncIssue: false
+            case .paused, .notRunning, .cannotConnect, .syncIssue: false
             }
         }
         animatesBar = !stationary && activeProgress

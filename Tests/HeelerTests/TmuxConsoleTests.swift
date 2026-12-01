@@ -149,7 +149,6 @@ struct TmuxConsoleTests {
         let store = console.store
 
         try await waitUntil("no server to read") { isNotRunning(store.hostStatuses[host.id]) }
-        #expect(store.hostStandingFailures[host.id] == nil)
         #expect(store.hostsAwaitingSnapshot.contains(host.id))
         // The login shell is asked once, then only the stored paths.
         try await waitUntil("a few more asks") { console.dials.value == 1 }
@@ -163,6 +162,7 @@ struct TmuxConsoleTests {
         try await waitUntil("the run to stop") {
             store.hostStatuses[host.id] == .failed(.tmuxServerNotRunning(socketName: "default"))
         }
+        #expect(store.hostStandingFailures[host.id] == .tmuxServerNotRunning(socketName: "default"))
         await tmux.startServer()
         await store.retryHost(host.id)
 
@@ -177,12 +177,11 @@ struct TmuxConsoleTests {
         try await waitUntil("the server's answer") { store.hostStatuses[host.id] == .connected }
 
         await tmux.stopServer()
-        try await waitUntil("the stopped server") { isNotRunning(store.hostStatuses[host.id]) }
+        try await waitUntil("the stopped server") { store.hostStatuses[host.id]?.isStoppedTmuxServer == true }
         #expect(store.hostsAwaitingSnapshot.contains(host.id))
 
         await tmux.startServer(instance: TmuxServerInstance(pid: 9001, startTime: 1_800_000_000))
-        // Personal build: a run that already stopped after its few looks needs a Retry.
-        if case .failed = store.hostStatuses[host.id] { await store.retryHost(host.id) }
+        await store.retryHost(host.id)
         try await waitUntil("the new server") { store.hostStatuses[host.id] == .connected }
         #expect(store.tmuxServer(on: host.id)?.instance == TmuxServerInstance(pid: 9001, startTime: 1_800_000_000))
         store.setHosts([])
