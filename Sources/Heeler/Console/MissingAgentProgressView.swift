@@ -226,7 +226,7 @@ private struct HostLinkDiagram: View {
                     .frame(width: Self.nodeSize + 8, height: Self.nodeSize + 8)
                 }
         }
-        .frame(width: 268)
+        .frame(maxWidth: 268)
         .padding(.bottom, Self.labelRoom)
     }
 
