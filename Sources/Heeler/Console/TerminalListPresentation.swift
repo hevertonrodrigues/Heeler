@@ -320,7 +320,7 @@ struct TerminalListProjection {
                 switch condition.condition {
                 case .connecting, .reconnecting, .loadingTerminals:
                     return condition
-                case .paused, .cannotConnect, .syncIssue, .loadingAgents:
+                case .paused, .notRunning, .cannotConnect, .syncIssue, .loadingAgents:
                     return nil
                 }
             }.first
